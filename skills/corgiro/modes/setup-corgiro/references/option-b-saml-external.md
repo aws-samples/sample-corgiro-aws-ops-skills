@@ -88,6 +88,8 @@ output = json
 
 > **`auth.profile` is the base identity every mode operates from** — `corgiro` by default, and the `saml-external` analogue of the Identity Center path's base profile. Member accounts are reached by assuming `CorgiroReadOnlyRole` *from* this profile, so there is only ever one profile. Downstream modes select it with `--profile <auth.profile>` (or `export AWS_PROFILE=<auth.profile>`). See [`credential-resolution.md`](../../../references/credential-resolution.md) (`via = "assume-role"`).
 
+**Using [az2aws](https://github.com/kuma0128/az2aws#standalone-binary) with Entra ID?** Keep the profile above and set `auth.loginCommand` to `az2aws --profile corgiro` in the JSON below. Run that same command first in Step 6. Use file-based login so Corgiro can read `aws_expiration` from `~/.aws/credentials`. With [credential_process](https://github.com/kuma0128/az2aws#aws-cli-credential_process), az2aws stores the session in its own cache.
+
 Write `~/.corgiro/config.json`:
 
 ```json

@@ -1,0 +1,154 @@
+# Target: AWS DevOps Agent
+
+Corgiro has two **targets**: the local CLI (an operator's AI agent on a
+workstation, with a shell and a filesystem) and an **Agent Space** in AWS DevOps
+Agent (no shell, no filesystem, credentials resolved by the service). Every mode
+is written for the local CLI. This reference is the single source of truth for
+running those same modes in an Agent Space.
+
+**Precedence.** When running in an Agent Space, this reference overrides the
+router, the mode, and any shared reference wherever they disagree. Everything it
+does not mention applies unchanged: each mode's APIs, rubric, findings and
+Risk Tiers, the fail-stop rules in `aws-version-lifecycle.md` and
+`aws-pricing-grounding.md`, and the untrusted-metadata rules in `SKILL.md`.
+
+## 1. Substitutions
+
+Each local-CLI construct has an Agent Space equivalent. Apply the right-hand
+column wherever a mode or shared reference names the left-hand one.
+
+| The mode or reference says | In an Agent Space |
+|---|---|
+| `~/.corgiro/config.json`, `accessMode`, `authMethod`, stop if config is missing | Absent. Proceed without it. |
+| `~/.corgiro/state/roster.json`, the `via` dispatch, `credential-resolution.md` | The Agent Space associations are the roster. See section 2. |
+| Pre-flight checks: file permissions, SSO token freshness | Skip. The service holds the credentials. |
+| `aws <service> <command> --profile <profile>` | `use_aws`, across every associated account (section 2) |
+| `aws sts assume-role`, external ID, session names | Not used. The service assumes the member role. |
+| Web fetch of an AWS documentation page | `verify_aws_claim` with its `url` parameter |
+| `jq`, `python3`, `xargs -P`, shell loops | Your own reasoning over the API responses |
+| `maxParallel` | Advisory only. Fan out breadth-first. |
+| `defaultRegions: auto`, `fallbackRegions` | Region resolution, section 3 |
+| Run directory `./<run_id>/`, per-account JSON, `plan.json` | Hold intermediate results in working memory. |
+| `report-format.md`: HTML, CSS, logo data URI, `chmod`, `open` | One artifact, section 5 |
+| Coverage reachability categories (`auth_expired`, `role_missing`, …) | `reachable`, `denied`, `not_associated` (section 2) |
+
+`verify_aws_claim` returns a page truncated at a fixed length and cannot
+paginate. When the fact you need lies past the cut-off, search for the specific
+text (the engine version, the model ID) rather than fetching the same URL again.
+
+## 2. Scope: every associated account
+
+The scope of every run is **every account associated with this Agent Space**.
+Read the list with `get_associations` at the start of the run and treat it as
+the roster.
+
+- Run each mode's per-account calls against every associated account.
+- When you hand work to a sub-agent, put the full account list in its prompt.
+  The sub-agent covers exactly the accounts it is given.
+- The scope line of the artifact states how many accounts were associated, how
+  many were reached, and names each one that was not.
+
+Report each account as one of:
+
+| Status | Meaning |
+|---|---|
+| `reachable` | calls in the account succeeded |
+| `denied` | the association exists but calls returned `AccessDenied` (role missing or trust broken) |
+| `not_associated` | named in the request but not associated with this Agent Space |
+
+## 3. Region resolution
+
+Resolve the region list per account, using the first method that works, and
+state which one in Methodology.
+
+1. **Regions named in the request.** Use exactly those.
+2. **Per-account Cost Explorer.** The primary method. Each member account can
+   read its own spend, no payer access needed. One call per account at the
+   `us-east-1` endpoint: `ce:GetCostAndUsage`, last 90 days, `MONTHLY`,
+   `UnblendedCost`, grouped by `DIMENSION REGION`, filtered to the mode's
+   `SERVICE`. Keep the regions with spend above zero.
+3. **Payer-level Cost Explorer.** Only when the payer account is associated. The
+   same query grouped by `LINKED_ACCOUNT` and `REGION` answers for the whole
+   org in one call.
+4. **Enabled regions.** `ec2:DescribeRegions` per account. Its default output is
+   the enabled regions only, so a sweep over it raises no opt-in errors.
+5. **Four-region sample.** `us-east-1`, `us-west-2`, `eu-west-1`,
+   `ap-southeast-1`, as a last resort when the call budget is nearly spent.
+   Methodology states that coverage was a sample.
+
+An `AccessDenied` from Cost Explorer usually means the payer has disabled member
+access to billing data: move to the next method on the first denial. Billing
+lags resource creation by a day or two, so for a mode whose purpose is catching
+brand-new resources, start at method 4.
+
+Global and single-endpoint services skip region resolution and take one call
+per account: IAM, S3 bucket listing, Route 53, CloudFront, Organizations and
+Trusted Advisor (global); AWS Health, Cost Explorer and Savings Plans
+(`us-east-1`).
+
+## 4. Modes in an Agent Space
+
+| Mode | In an Agent Space |
+|---|---|
+| `rds-eol-analysis`, `eks-eol-analysis`, `elasticache-eol-analysis`, `bedrock-model-lifecycle`, `ec2-compute-review`, `iam-security-review`, `security-posture-review`, `health-event-analysis`, `cost-optimization-review`, `eks-ingress-migration` | Run, with the substitutions above. |
+| `account-coverage` | Adapt: report each associated account with its section 2 status instead of probing profiles or assuming roles. |
+| `ri-sp-coverage-analysis` | Payer-gated. When the payer account is not associated, the artifact states that and the mode stops, rather than reporting partial coverage. |
+| `ask` | Chat only. Present the plan gate in the conversation and wait for approval. A scheduled or unattended run of `ask` stops at the plan gate and reports that `ask` needs an operator. |
+| `setup-corgiro`, `mode-builder` | Local CLI only. Say so, and point out that the Agent Space associations already provide access. |
+| A mode not listed here | Run it with the substitutions above, and record in Methodology that it has no Agent Space entry in this table. |
+
+Run one mode per invocation unless the request names several.
+
+### Denied by design
+
+The member role carries an explicit Deny on sensitive data-plane reads. These
+calls fail, and the failure is the boundary working. Record the gap in
+Methodology and continue; no mode needs them:
+
+```
+secretsmanager:GetSecretValue      s3:GetObject
+ssm:GetParameter*                  dynamodb:GetItem / Query / Scan
+kms:Decrypt                        ec2:GetConsoleOutput / GetConsoleScreenshot
+logs:GetLogEvents / FilterLogEvents
+lambda:GetFunction / GetFunctionConfiguration
+apigateway:GET
+```
+
+## 5. Output: one artifact
+
+Each run produces exactly one artifact, created once at the end with
+`create_or_update_artifact`, titled `<Report title> - <YYYY-MM-DD>`. Working
+notes and partial inventories stay in working memory.
+
+The artifact carries the mode's report content in this element sequence:
+
+```
+1  text        title, report date, scope (N of M accounts reached, N regions), one-line summary
+2  chart       finding counts by Risk Tier
+3  data_table  Account Coverage: account, status, regions checked, resources found, notes
+4  text        ## Critical findings
+5  data_table  the Critical rows
+   ...one header + table per Risk Tier that has findings, highest first...
+n  data_table  Per-Account Breakdown
+n  text        ## Cost Impact          (modes with a cost dimension)
+n  data_table  Recommendations: prioritised action, owning account
+n  text        ## Methodology          (always present, always last)
+```
+
+- A Risk Tier with no findings gets no header and no table.
+- Risk Tier words (`Critical`, `High`, `Medium`, `Low`, `OK`, `Informational`)
+  go in table cells as text; the artifact has no badge colours.
+- Account IDs and ARNs appear in full, as plain text.
+- **Methodology** states the APIs used; the scope covered (accounts, regions,
+  date range); the region resolution method from section 3; every source URL
+  behind a lifecycle date or price; and what was not covered, with the reason.
+- Resource metadata is truncated to 256 characters per value as `SKILL.md`
+  requires. HTML escaping does not apply, since nothing is rendered as HTML.
+- The artifact closes with: `AI-generated. Review and validate before acting on these findings.`
+
+## 6. Budget
+
+An invocation times out after one hour, and a custom agent runs one invocation
+at a time. Inventory every account breadth-first, then deepen only where there
+are findings. When the budget runs short, produce the artifact with what was
+collected and mark it partial in the scope line and in Methodology.

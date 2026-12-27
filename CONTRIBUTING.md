@@ -70,6 +70,7 @@ Cross-cutting knowledge, configuration, and conventions reused by more than one 
 | `credential-resolution.md`  | Per-account credential dispatch on each roster entry's `via` (keeps modes access-mode-agnostic) |
 | `aws-version-lifecycle.md`  | How to scrape EOL/lifecycle dates from AWS docs (fail-stop, never model knowledge)              |
 | `aws-pricing-grounding.md`  | Decode usage-type codes and ground every price in the Price List Query API (fail-stop, never model knowledge) |
+| `target-devops-agent.md`    | How every mode runs inside an AWS DevOps Agent Agent Space; loaded by `SKILL.md` routing step 0 |
 | `report-format.md`          | Shared report structure, branding, and badge vocabulary; pairs with `assets/report-theme.css`   |
 
 If two or more modes need the same fact or procedure, it belongs here — not copy-pasted into each `MODE.md`.
@@ -114,6 +115,7 @@ These are load-bearing for Corgiro and reviewers will check them:
 4. Register the mode in the two **hand-maintained** catalogues (this repo has no auto-generation or CI doc-sync, so keep them aligned manually):
    - `SKILL.md` → **Available modes** table — routing keys off this.
    - `README.md` → **Modes** table and **Repo Layout** tree.
+   - `references/target-devops-agent.md` → **Modes in an Agent Space** table: run, adapt, payer-gated, or local CLI only.
 5. Keep it read-only and access-mode-agnostic.
 6. Test against a real or sandbox multi-account setup, and confirm any report opens offline (self-contained).
 

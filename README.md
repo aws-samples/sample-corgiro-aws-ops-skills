@@ -152,6 +152,7 @@ skills/
     │   ├── credential-resolution.md      ← per-account credential dispatch
     │   ├── aws-version-lifecycle.md      ← EOL date scraping reference
     │   ├── aws-pricing-grounding.md      ← usage-type decode + price grounding
+    │   ├── target-devops-agent.md        ← how modes run in an Agent Space
     │   └── report-format.md              ← shared report structure + theme
     ├── assets/
     │   ├── corgiro-readonly-role.yaml    ← CloudFormation template (Option B)

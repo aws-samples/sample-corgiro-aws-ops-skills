@@ -108,9 +108,10 @@ and every `retry_*`, `post_*`, `create_*` other than the artifact one,
 reaches service APIs directly rather than traversing the graph.
 
 `run_subagent` is a judgement call. A sub-agent given one account will return a
-confident answer about one account, and section 1 of the prompt exists because
-that happened. The prompt now constrains it, but excluding the tool removes the
-failure mode entirely at the cost of parallelism.
+confident answer about one account, and the scope rule in the skill's
+`references/target-devops-agent.md` exists because that happened. The skill now
+constrains it, but excluding the tool removes the failure mode entirely at the
+cost of parallelism.
 
 ## Memory stores: attach none
 

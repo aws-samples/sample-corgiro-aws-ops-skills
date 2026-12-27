@@ -283,6 +283,36 @@ newline. Keep every IAM `Description` a single paragraph under 1000 characters.
 during transform processing rather than by `validate-template`. An over-long
 description validates cleanly and then fails at create time.
 
+## The skill knows its target
+
+The rules for running in an Agent Space live in the skill, in
+`skills/corgiro/references/target-devops-agent.md`, and the custom agent prompt
+only points at them. Routing step 0 in `SKILL.md` loads that reference when the
+skill detects an Agent Space.
+
+The first version did the opposite: a 300-line prompt declared itself
+authoritative over a skill that did not know the Agent Space existed. That
+worked, but every rule lived outside the skill, so a new mode was invisible to
+it until someone remembered to update the prompt, and the two drifted. With the
+rules in the skill, a new mode inherits the substitutions automatically, and the
+per-mode table in the reference says how an unlisted mode is handled.
+
+The laptop path is unchanged. The reference only applies when step 0 detects an
+Agent Space, so nothing in the modes or the other shared references was edited
+in place.
+
+Two consequences to keep in mind:
+
+- **The skill is imported from a repository URL**, so a change to the reference
+  reaches the agent only after the skill is re-synced from a ref that contains
+  it. The importer reads the first path segment after `tree/` as the ref, so a
+  branch name containing `/` fails with "repository or path not found"; use a
+  commit SHA or a branch name without a slash for testing.
+- **The import takes the whole directory.** `setup-corgiro` and `mode-builder`
+  ship into the Agent Space even though they are local-CLI only. The reference
+  tells the agent to decline them; excluding the files would need a zip upload
+  instead of the repository import, which loses re-sync.
+
 ## Known gaps
 
 | Gap | Note |

@@ -287,7 +287,7 @@ description validates cleanly and then fails at create time.
 
 The rules for running in an Agent Space live in the skill, in
 `skills/corgiro/references/target-devops-agent.md`, and the custom agent prompt
-only points at them. Routing step 0 in `SKILL.md` loads that reference when the
+only points at them. Step 0 in `SKILL.md` loads that reference when the
 skill detects an Agent Space.
 
 The first version did the opposite: a 300-line prompt declared itself

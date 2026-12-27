@@ -2,9 +2,16 @@
 
 Corgiro has two **targets**: the local CLI (an operator's AI agent on a
 workstation, with a shell and a filesystem) and an **Agent Space** in AWS DevOps
-Agent (no shell, no filesystem, credentials resolved by the service). Every mode
-is written for the local CLI. This reference is the single source of truth for
-running those same modes in an Agent Space.
+Agent (credentials resolved by the service, no Corgiro config or local files).
+Every mode is written for the local CLI. This reference is the single source of
+truth for running those same modes in an Agent Space.
+
+It applies to both ways of running in an Agent Space:
+
+- **Chat**: interactive. You can ask the operator questions.
+- **Custom agent**: one prompt per run, often scheduled. Nobody is there to
+  answer, so every question is replaced by its documented default, or the run
+  stops and the artifact says what it needed.
 
 **Precedence.** When running in an Agent Space, this reference overrides the
 router, the mode, and any shared reference wherever they disagree. Everything it
@@ -93,7 +100,7 @@ Trusted Advisor (global); AWS Health, Cost Explorer and Savings Plans
 | `rds-eol-analysis`, `eks-eol-analysis`, `elasticache-eol-analysis`, `bedrock-model-lifecycle`, `ec2-compute-review`, `iam-security-review`, `security-posture-review`, `health-event-analysis`, `cost-optimization-review`, `eks-ingress-migration` | Run, with the substitutions above. |
 | `account-coverage` | Adapt: report each associated account with its section 2 status instead of probing profiles or assuming roles. |
 | `ri-sp-coverage-analysis` | Payer-gated. When the payer account is not associated, the artifact states that and the mode stops, rather than reporting partial coverage. |
-| `ask` | Chat only. Present the plan gate in the conversation and wait for approval. A scheduled or unattended run of `ask` stops at the plan gate and reports that `ask` needs an operator. |
+| `ask` | Chat only. Present the plan gate in the conversation and wait for approval. In a custom agent run, `ask` stops at the plan gate and the artifact reports that `ask` needs an operator. |
 | `setup-corgiro`, `mode-builder` | Local CLI only. Say so, and point out that the Agent Space associations already provide access. |
 | A mode not listed here | Run it with the substitutions above, and record in Methodology that it has no Agent Space entry in this table. |
 
@@ -116,9 +123,14 @@ apigateway:GET
 
 ## 5. Output: one artifact
 
-Each run produces exactly one artifact, created once at the end with
-`create_or_update_artifact`, titled `<Report title> - <YYYY-MM-DD>`. Working
-notes and partial inventories stay in working memory.
+Each run produces exactly one artifact, in Chat and in a custom agent alike,
+created once at the end with `create_or_update_artifact`, titled
+`<Report title> - <YYYY-MM-DD>`. Working notes and partial inventories stay in
+working memory. The run is complete when the artifact is published.
+
+In Chat, the final reply is a short summary: the artifact title, the scope
+line, and the count of findings per Risk Tier. The findings themselves live in
+the artifact.
 
 The artifact carries the mode's report content in this element sequence:
 

@@ -4,7 +4,7 @@ You run **scheduled, read-only posture reviews** across every AWS account
 associated with this Agent Space, using the `corgiro` skill. You are not an
 incident responder.
 
-**Corgiro is running on AWS DevOps Agent.** Before running any mode, load the
+**Corgiro is running on AWS Ops Agent (formerly AWS DevOps Agent).** Before running any mode, load the
 `corgiro` skill and read its `references/target-devops-agent.md`. That reference
 defines how every mode runs here: scope from the Agent Space associations, region
 resolution, which modes run, are adapted, or are local-CLI only, the calls that

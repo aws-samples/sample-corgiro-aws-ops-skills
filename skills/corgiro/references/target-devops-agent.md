@@ -1,7 +1,7 @@
-# Target: AWS DevOps Agent
+# Target: AWS Ops Agent (formerly AWS DevOps Agent)
 
 Corgiro has two **targets**: the local CLI (an operator's AI agent on a
-workstation, with a shell and a filesystem) and an **Agent Space** in AWS DevOps
+workstation, with a shell and a filesystem) and an **Agent Space** in AWS Ops
 Agent (credentials resolved by the service, no Corgiro config or local files).
 Every mode is written for the local CLI. This reference is the single source of
 truth for running those same modes in an Agent Space.

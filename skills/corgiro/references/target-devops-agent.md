@@ -141,9 +141,33 @@ apigateway:GET
 ## 5. Output: one artifact
 
 Each run produces exactly one artifact, in Chat and in a custom agent alike,
-created once at the end with `create_or_update_artifact`, titled
-`<Report title> - <YYYY-MM-DD>`. Working notes and partial inventories stay in
-working memory. The run is complete when the artifact is published.
+created once at the end with `create_or_update_artifact`. Working notes and
+partial inventories stay in working memory. The run is complete when the
+artifact is published.
+
+Title the artifact `<Report name> - <YYYY-MM-DD HH:MM> UTC`, using the run's
+start time and the report name for the mode below. The artifact tool matches
+existing artifacts by title, so a unique title is what makes every run create a
+new artifact; never reuse another run's title.
+
+| Mode | Report name |
+|---|---|
+| `rds-eol-analysis` | RDS End-of-Support Analysis |
+| `eks-eol-analysis` | EKS End-of-Support Analysis |
+| `elasticache-eol-analysis` | ElastiCache End-of-Support Analysis |
+| `bedrock-model-lifecycle` | Bedrock Model Lifecycle |
+| `ec2-compute-review` | EC2 Compute Review |
+| `iam-security-review` | IAM Security Review |
+| `security-posture-review` | Security Posture Review |
+| `health-event-analysis` | Health Event Analysis |
+| `cost-optimization-review` | Cost Optimization Review - `<service>` |
+| `eks-ingress-migration` | EKS Ingress Migration Triage |
+| `account-coverage` | Account Coverage |
+| `ri-sp-coverage-analysis` | RI/SP Coverage Analysis |
+| `ask` | Corgiro Ask - `<short question>` |
+| a mode not listed | the mode's name in Title Case |
+
+Example: `RDS End-of-Support Analysis - 2026-12-27 10:25 UTC`.
 
 In Chat, the final reply is a short summary: the artifact title, the scope
 line, and the headline result (finding counts per Risk Tier, or the top saving

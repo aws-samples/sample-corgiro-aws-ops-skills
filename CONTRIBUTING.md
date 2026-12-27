@@ -115,7 +115,7 @@ These are load-bearing for Corgiro and reviewers will check them:
 4. Register the mode in the two **hand-maintained** catalogues (this repo has no auto-generation or CI doc-sync, so keep them aligned manually):
    - `SKILL.md` → **Available modes** table — routing keys off this.
    - `README.md` → **Modes** table and **Repo Layout** tree.
-   - `references/target-devops-agent.md` → **Modes in an Agent Space** table: run, adapt, payer-gated, or local CLI only.
+   - `references/target-devops-agent.md` → **Modes in an Agent Space** table (run, adapt, payer-gated, or local CLI only) and **Report name** table.
 5. Keep it read-only and access-mode-agnostic.
 6. Test against a real or sandbox multi-account setup, and confirm any report opens offline (self-contained).
 

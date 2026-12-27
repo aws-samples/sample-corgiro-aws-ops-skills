@@ -34,8 +34,8 @@ Reviewing Corgiro before you approve it? [docs/how-corgiro-accesses-your-account
 
 > Corgiro runs in two places. The Quickstart below is the **local** path: the
 > skill in your own AI agent, sweeping the org from your workstation. It can
-> also run unattended inside an **AWS DevOps Agent** Agent Space - see
-> [Running on AWS DevOps Agent](#running-on-aws-devops-agent).
+> also run unattended inside an **AWS Ops Agent** (formerly AWS DevOps Agent) Agent Space - see
+> [Running on AWS Ops Agent](#running-on-aws-ops-agent).
 
 ### Install the skill
 
@@ -81,18 +81,18 @@ Check which accounts are reachable:
 | [`/corgiro ask <question>`](skills/corgiro/modes/ask/)                          | Ad-hoc org-wide questions — plans read-only AWS CLI calls from your natural-language question, shows the plan for approval (accounts, regions, call budget), fans out across all reachable accounts, and answers inline from live API data. Save a good run as a permanent mode via `mode-builder`. |
 | [`/corgiro mode-builder`](skills/corgiro/modes/mode-builder/)                   | Interactive workflow to create custom Corgiro modes for your org — ideation, AWS API discovery, drafting, validation, and testing.                                                                                                  |
 
-## Running on AWS DevOps Agent
+## Running on AWS Ops Agent
 
-The same modes can run inside an [AWS DevOps Agent](https://aws.amazon.com/devops-agent/)
+The same modes can run inside an [AWS Ops Agent](https://aws.amazon.com/devops-agent/) (formerly AWS DevOps Agent)
 Agent Space instead of on your workstation. Useful when you want the sweeps to
 run unattended, or without every operator installing the skill locally.
 
-| | Local (Quickstart above) | AWS DevOps Agent |
+| | Local (Quickstart above) | AWS Ops Agent |
 |---|---|---|
 | Runs | your AI agent, on your workstation | an Agent Space: Chat (`/corgiro <mode>`), or the custom agent on demand or scheduled |
 | Credentials | you assume the member role | the service assumes it per account |
 | Setup | `/corgiro setup-corgiro` | the scripts in `devops-agent/` |
-| Output | self-contained HTML report | one DevOps Agent artifact per run, timestamped |
+| Output | self-contained HTML report | one AWS Ops Agent artifact per run, timestamped |
 
 Setup is script-based rather than a Corgiro mode, so you do not need to run
 Corgiro locally in order to configure it:
@@ -187,7 +187,7 @@ skills/
         │       └── validation-checklist.md
         └── ...                           ← more modes
 
-devops-agent/                             ← AWS DevOps Agent target (optional)
+devops-agent/                             ← AWS Ops Agent target (optional)
 ├── README.md                             ← setup, prerequisites, trade-offs
 ├── DESIGN.md                             ← design rationale, for contributors
 ├── cloudformation/

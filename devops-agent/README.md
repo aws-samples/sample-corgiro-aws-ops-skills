@@ -1,7 +1,13 @@
-# Corgiro on AWS DevOps Agent
+# Corgiro on AWS Ops Agent
 
 A second target for the Corgiro skill. The same analysis content runs inside an
-AWS DevOps Agent Agent Space instead of on a workstation.
+AWS Ops Agent Agent Space instead of on a workstation.
+
+> **AWS Ops Agent was formerly AWS DevOps Agent.** The service's APIs still
+> carry the old name: the `aws devops-agent` CLI, the `AWS::DevOpsAgent::*`
+> CloudFormation types, the `aidevops:` IAM prefix and
+> `AIDevOpsAgentAccessPolicy`. This directory keeps the name `devops-agent/`
+> to match them.
 
 The local CLI target is unchanged. `setup-corgiro` and every mode continue to
 work exactly as before.
@@ -11,12 +17,12 @@ the design choices lives in **[DESIGN.md](DESIGN.md)**.
 
 ## Why a second target
 
-| | Local CLI | DevOps Agent |
+| | Local CLI | AWS Ops Agent |
 |---|---|---|
 | Runs | on a workstation, on demand | in an Agent Space: Chat, or the custom agent on demand or scheduled |
 | Credentials | operator assumes the member role | the service assumes it per account |
 | Setup | `/corgiro setup-corgiro` | the scripts here |
-| Output | self-contained HTML report | one DevOps Agent artifact per run, timestamped |
+| Output | self-contained HTML report | one AWS Ops Agent artifact per run, timestamped |
 
 Setup here is **scripts only, deliberately**. Requiring `setup-corgiro` would
 mean running Corgiro locally in order to configure the target whose purpose is
@@ -26,7 +32,7 @@ not running locally.
 
 ```
 Tooling Account
-  operator app role                    humans, for the DevOps Agent web app
+  operator app role                    humans, for the AWS Ops Agent web app
   Agent Space
   monitor association   -> its own member role
   source association    -> member account A
@@ -54,7 +60,7 @@ Five things must be true before `deploy-infra.sh` will get anywhere. The first
 four are checked by its pre-flight and reported individually; the fifth is a
 manual step only `deploy-assets.sh` needs.
 
-### 1. The region must support AWS DevOps Agent
+### 1. The region must support AWS Ops Agent
 
 The Agent Space is regional and the service is not in every region. Check
 before you deploy:
@@ -104,7 +110,7 @@ Look for `member.org.stacksets.cloudformation.amazonaws.com`. Without it,
 
 ### 4. IAM permissions for the profile
 
-These are the actions the scripts actually call. The DevOps Agent prefix is
+These are the actions the scripts actually call. The AWS Ops Agent prefix is
 `aidevops:`, not `devops-agent:`.
 
 | Service | Actions | Used by |
@@ -134,7 +140,7 @@ OAuth and token creation is manual either way. The registration is
 account-level and shared by every Agent Space in the account.
 
 ```
-DevOps Agent console -> Capabilities -> Pipeline -> Add -> GitHub
+AWS Ops Agent console -> Capabilities -> Pipeline -> Add -> GitHub
   connection type: App registration, as User, Read-only
 ```
 
@@ -374,7 +380,7 @@ rolled-back Agent Space stack.
 
 | Symptom | Cause |
 |---|---|
-| `Unrecognized resource types: [AWS::DevOpsAgent::AgentSpace, ...]` | the region does not support AWS DevOps Agent. See prerequisite 1 |
+| `Unrecognized resource types: [AWS::DevOpsAgent::AgentSpace, ...]` | the region does not support AWS Ops Agent. See prerequisite 1 |
 | `Could not connect to the endpoint URL: https://cp.aidevops.<region>...` | same, caught earlier by the pre-flight |
 | `OperationInProgressException` | another StackSet operation is still running. Wait and re-run |
 | `A policy called <role>-DataPlaneDeny already exists` | the policy `Description` changed, forcing replacement of a named resource |

@@ -1,4 +1,7 @@
-# Design notes: Corgiro on AWS DevOps Agent
+# Design notes: Corgiro on AWS Ops Agent
+
+AWS Ops Agent was formerly AWS DevOps Agent; its APIs, CLI and CloudFormation
+types still use the old name.
 
 This document is for anyone changing the code in `devops-agent/`. It records why
 each choice was made, including the ones that look arbitrary until you hit the
@@ -16,7 +19,7 @@ parameter:
 | `ToolingAccountId` | `AgentSpacePrimaryAccountId` | Result |
 |---|---|---|
 | set | empty | local CLI only; identical to the pre-DevOps-Agent template |
-| empty | set | DevOps Agent only |
+| empty | set | AWS Ops Agent only |
 | set | set | both targets on one role |
 | empty | empty | rejected by the `AtLeastOneTrustPath` rule |
 
@@ -61,7 +64,7 @@ why.
 
 The agent calls two denied actions during topology discovery, `apigateway:GET`
 and `lambda:GetFunction`. No Corgiro mode uses either: the modes reach service
-APIs directly rather than traversing the topology graph, which the DevOps Agent
+APIs directly rather than traversing the topology graph, which the AWS Ops Agent
 documentation explicitly supports.
 
 So the deny policy ports as-is, and the accepted cost is that topology is blind

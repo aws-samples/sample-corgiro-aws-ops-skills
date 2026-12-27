@@ -106,6 +106,12 @@ Trusted Advisor (global); AWS Health, Cost Explorer and Savings Plans
 
 Run one mode per invocation unless the request names several.
 
+**When no mode is named in Chat**, write the full list of modes that run here
+(every mode in the table above except the local-CLI-only ones), one per line
+with its one-line purpose, in the message itself. Then ask which one to run as
+a free-text question. A multiple-choice question shows only a few options, so
+the list must be in the message text, where the operator sees all of them.
+
 ### Denied by design
 
 The member role carries an explicit Deny on sensitive data-plane reads. These

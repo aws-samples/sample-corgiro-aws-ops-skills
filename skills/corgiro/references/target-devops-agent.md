@@ -65,15 +65,17 @@ Report each account as one of:
 
 ## 3. Region resolution
 
-Resolve the region list per account, using the first method that works, and
-state which one in Methodology.
+Resolve the region list per account with **one method**: the first one that
+works. Methodology names that method.
 
 1. **Regions named in the request.** Use exactly those.
 2. **Per-account Cost Explorer.** The primary method. Each member account can
    read its own spend, no payer access needed. One call per account at the
    `us-east-1` endpoint: `ce:GetCostAndUsage`, last 90 days, `MONTHLY`,
    `UnblendedCost`, grouped by `DIMENSION REGION`, filtered to the mode's
-   `SERVICE`. Keep the regions with spend above zero.
+   `SERVICE`. Keep the regions with spend above zero. Regions already visible
+   in spend data the mode has fetched (for example the `APS1` prefix of a
+   usage type) count as this method; no separate call is needed.
 3. **Payer-level Cost Explorer.** Only when the payer account is associated. The
    same query grouped by `LINKED_ACCOUNT` and `REGION` answers for the whole
    org in one call.
@@ -83,10 +85,19 @@ state which one in Methodology.
    `ap-southeast-1`, as a last resort when the call budget is nearly spent.
    Methodology states that coverage was a sample.
 
+Check exactly the regions the method returns, nothing more. A fixed sample
+added on top of a spend-based list spends calls in regions with no spend, and
+still misses a resource created yesterday in any other region. An account whose
+spend shows no regions for the service is reported with 0 regions checked: that
+is a result, not a gap.
+
 An `AccessDenied` from Cost Explorer usually means the payer has disabled member
-access to billing data: move to the next method on the first denial. Billing
-lags resource creation by a day or two, so for a mode whose purpose is catching
-brand-new resources, start at method 4.
+access to billing data: move to the next method on the first denial.
+
+**Billing delay.** Billing lags resource creation by a day or two. That matters
+only when the request is about resources created in the last few days, which
+none of the modes in section 4 are. For such a request, use method 4 instead of
+method 2 for that run.
 
 Global and single-endpoint services skip region resolution and take one call
 per account: IAM, S3 bucket listing, Route 53, CloudFront, Organizations and
@@ -135,22 +146,30 @@ created once at the end with `create_or_update_artifact`, titled
 working memory. The run is complete when the artifact is published.
 
 In Chat, the final reply is a short summary: the artifact title, the scope
-line, and the count of findings per Risk Tier. The findings themselves live in
-the artifact.
+line, and the headline result (finding counts per Risk Tier, or the top saving
+for a cost mode). The findings themselves live in the artifact.
 
-The artifact carries the mode's report content in this element sequence:
+The artifact has a fixed opening, the mode's own body, and a fixed closing:
 
 ```
+OPENING (every mode)
 1  text        title, report date, scope (N of M accounts reached, N regions), one-line summary
-2  chart       finding counts by Risk Tier
-3  data_table  Account Coverage: account, status, regions checked, resources found, notes
-4  text        ## Critical findings
-5  data_table  the Critical rows
-   ...one header + table per Risk Tier that has findings, highest first...
-n  data_table  Per-Account Breakdown
-n  text        ## Cost Impact          (modes with a cost dimension)
-n  data_table  Recommendations: prioritised action, owning account
-n  text        ## Methodology          (always present, always last)
+2  data_table  Account Coverage: account, status (section 2), regions checked, resources found, notes
+
+BODY (the mode's own report sections, in the order its MODE.md lists them)
+   Modes that assign Risk Tiers render:
+   -  chart       finding counts by Risk Tier
+   -  text +      ## <Tier> findings, then a data_table of that tier's rows,
+      data_table  one pair per tier that has findings, highest tier first
+   -  data_table  Per-Account Breakdown
+   -  text        ## Cost Impact     (when the mode has a cost dimension)
+   -  data_table  Recommendations: prioritised action, owning account
+   Other modes render each section their MODE.md defines as a text element,
+   with its tables as data_table elements and its charts as chart elements.
+
+CLOSING (every mode)
+n  text        ## Methodology   (always present, always last before the close)
+n  text        AI-generated. Review and validate before acting on these findings.
 ```
 
 - A Risk Tier with no findings gets no header and no table.
@@ -162,7 +181,6 @@ n  text        ## Methodology          (always present, always last)
   behind a lifecycle date or price; and what was not covered, with the reason.
 - Resource metadata is truncated to 256 characters per value as `SKILL.md`
   requires. HTML escaping does not apply, since nothing is rendered as HTML.
-- The artifact closes with: `AI-generated. Review and validate before acting on these findings.`
 
 ## 6. Budget
 

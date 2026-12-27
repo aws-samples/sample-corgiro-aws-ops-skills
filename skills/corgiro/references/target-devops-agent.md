@@ -59,9 +59,13 @@ Report each account as one of:
 
 | Status | Meaning |
 |---|---|
-| `reachable` | calls in the account succeeded |
-| `denied` | the association exists but calls returned `AccessDenied` (role missing or trust broken) |
+| `reachable` | at least one call in the account succeeded, including the Cost Explorer call used for region discovery |
+| `denied` | the association exists but every call returned `AccessDenied` (role missing or trust broken) |
 | `not_associated` | named in the request but not associated with this Agent Space |
+
+These three statuses are the only ones. An account with no spend for the mode's
+service is `reachable` with `0` in Regions checked, and its Notes say
+"no `<service>` spend in the last 90 days".
 
 ## 3. Region resolution
 

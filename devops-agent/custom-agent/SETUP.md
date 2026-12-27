@@ -132,8 +132,11 @@ Any extra context in the chat message is passed as the prompt for that run,
 alongside the system prompt. `Run this agent now.` with no context leaves the
 mode unspecified, and the agent will choose one.
 
-There is no slash-command system here. `/corgiro <mode>` belongs to the local
-CLI; name the mode in plain language instead.
+Name the mode in plain language when invoking the custom agent. Typing
+`/corgiro <mode>` in Chat also works, but it runs the skill in Chat itself with
+Chat's instructions and tools, not in this custom agent. Both follow the skill's
+`references/target-devops-agent.md`; see the Running it section of
+[`../README.md`](../README.md#running-it).
 
 A custom agent runs one invocation at a time. If it is already running you must
 wait for it to finish, time out, or be cancelled.
@@ -142,8 +145,9 @@ wait for it to finish, time out, or be cancelled.
 
 1. Does it reach all associated accounts on the first attempt, with no
    self-correcting detour?
-2. Does the artifact follow the prompt's element sequence rather than a
-   reinvented one?
+2. Does the artifact follow the layout in section 5 of the skill's
+   `references/target-devops-agent.md`, and is it titled with the run's UTC
+   start time?
 3. Are there tool errors in the journal?
 
 ```bash

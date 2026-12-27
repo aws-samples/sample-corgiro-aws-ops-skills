@@ -13,10 +13,10 @@ the design choices lives in **[DESIGN.md](DESIGN.md)**.
 
 | | Local CLI | DevOps Agent |
 |---|---|---|
-| Runs | on a workstation, on demand | in an Agent Space, on demand or scheduled |
+| Runs | on a workstation, on demand | in an Agent Space: Chat, or the custom agent on demand or scheduled |
 | Credentials | operator assumes the member role | the service assumes it per account |
 | Setup | `/corgiro setup-corgiro` | the scripts here |
-| Output | self-contained HTML report | DevOps Agent artifact |
+| Output | self-contained HTML report | one DevOps Agent artifact per run, timestamped |
 
 Setup here is **scripts only, deliberately**. Requiring `setup-corgiro` would
 mean running Corgiro locally in order to configure the target whose purpose is
@@ -231,6 +231,7 @@ one.
 | `AGENT_SPACE_NAME` | `corgiro-agent-space` | - | - |
 | `ROLE_NAME` | `CorgiroReadOnlyRole-DevOpsAgent` | - | `CorgiroReadOnlyRole-DevOpsAgent` |
 | `AGENT_NAME` | - | `corgiro-agent` | - |
+| `SKILL_URL` | - | the `main` branch of this repository | - |
 | `PIN_AGENT_SPACE` | `no`; `yes` on a second run narrows the role trust | - | - |
 | `MAX_CONCURRENT` | `10` accounts at a time | - | - |
 | `LOOKBACK_MINUTES` | - | - | `60` |
@@ -249,6 +250,13 @@ wrong region silently builds a second parallel deployment the first cannot see.
 **Booleans take `yes` or `no`**, any case, with `y`/`n` accepted. `1/0`,
 `true/false` and `on/off` are rejected rather than guessed at, so a typo stops
 the run instead of being read as "no".
+
+**`SKILL_URL` must name a ref without a slash.** The importer reads the first
+path segment after `tree/` as the ref, so `.../tree/feat/my-branch/skills/corgiro`
+fails with "GitHub repository or path not found". To test unmerged changes, use
+the full commit SHA (`.../tree/<40-char-sha>/skills/corgiro`) or a branch name
+without `/`. A SHA is pinned: re-run with the new SHA after each push. Re-running
+without `SKILL_URL` re-syncs the skill to `main`.
 
 **Names are env-only.** `STACKSET_NAME`, `STACK_NAME`, `AGENT_SPACE_NAME`,
 `ROLE_NAME`, `AGENT_NAME` are not prompted. Their defaults are right unless you
@@ -290,6 +298,27 @@ aws cloudformation delete-stack-instances --stack-set-name <stackset> \
 aws cloudformation delete-stack-set --stack-set-name <stackset> \
   --call-as DELEGATED_ADMIN
 ```
+
+## Running it
+
+Corgiro runs two ways in the Agent Space. Both follow the same rules, which live
+in the skill at `skills/corgiro/references/target-devops-agent.md`, and both end
+with one artifact titled `<Report name> - <YYYY-MM-DD HH:MM> UTC`.
+
+| | Chat | Custom agent `corgiro-agent` |
+|---|---|---|
+| Start | type `/corgiro <mode>` in Chat | **Agents** > `corgiro-agent` > **Run with prompt** `mode <mode>`, or ask Chat `Run corgiro-agent, mode <mode>` |
+| Interactive | yes; it can ask you questions | no; one prompt per run, questions fall back to the mode's defaults |
+| Scheduled | no | yes, via a trigger (not created by these scripts) |
+| Instructions | Chat's own, plus the skill | `corgiro-agent-prompt.md`, plus the skill |
+| Tools | Chat's full built-in set | the list in `deploy-assets.sh` |
+
+`/corgiro` with no mode lists every mode that runs here and asks which one.
+`setup-corgiro` and `mode-builder` are local CLI only, and
+`ri-sp-coverage-analysis` stops unless the payer account is associated.
+
+Use **Run with prompt**, not plain **Run Now**: without a mode in the prompt the
+custom agent has nobody to ask which mode to run.
 
 ## Operating notes
 

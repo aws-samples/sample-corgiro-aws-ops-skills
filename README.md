@@ -89,10 +89,10 @@ run unattended, or without every operator installing the skill locally.
 
 | | Local (Quickstart above) | AWS DevOps Agent |
 |---|---|---|
-| Runs | your AI agent, on your workstation | an Agent Space, on demand or scheduled |
+| Runs | your AI agent, on your workstation | an Agent Space: Chat (`/corgiro <mode>`), or the custom agent on demand or scheduled |
 | Credentials | you assume the member role | the service assumes it per account |
 | Setup | `/corgiro setup-corgiro` | the scripts in `devops-agent/` |
-| Output | self-contained HTML report | DevOps Agent artifact |
+| Output | self-contained HTML report | one DevOps Agent artifact per run, timestamped |
 
 Setup is script-based rather than a Corgiro mode, so you do not need to run
 Corgiro locally in order to configure it:

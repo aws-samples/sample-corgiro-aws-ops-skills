@@ -131,8 +131,7 @@ questions during the run.
 Use `corgiro-agent` for unattended and scheduled runs. It cannot ask questions,
 so it uses each mode's defaults, and it runs one invocation at a time.
 
-Open **Agents** > `corgiro-agent` > **Run with prompt** and enter `mode <mode>`,
-or ask Chat `Run corgiro-agent, mode <mode>`.
+Open **Agents** > `corgiro-agent` > **Run with prompt** and enter `mode <mode>`.
 
 > [!WARNING]
 > **Use Run with prompt, not Run Now.** Without a mode in the prompt, the agent

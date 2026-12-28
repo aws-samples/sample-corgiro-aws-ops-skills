@@ -132,7 +132,7 @@ Save the generated file. If progressive disclosure is needed, also create `modes
 Update both hand-maintained catalogues (keep edits minimal, no drive-by reformatting):
 
 1. `skills/corgiro/SKILL.md` → add a row to the **Available modes** table
-2. `README.md` → add a row to the **Modes** table and update the **Repo Layout** tree
+2. `README.md` → add a row to the **Modes** table, and `CONTRIBUTING.md` → update the **Repository architecture** tree
 
 Show the user the exact edits before applying.
 
@@ -186,7 +186,7 @@ Present an ASCII flow diagram:
 AWS APIs:        <list>
 Shared refs:     credential-resolution.md, report-format.md
 Files created:   modes/<name>/MODE.md
-Catalogue edits: SKILL.md, README.md
+Catalogue edits: SKILL.md, README.md, CONTRIBUTING.md
 ──────────────────────────────────────
 ```
 
@@ -206,7 +206,7 @@ Print (do not execute) the commands:
 ```bash
 cd <repo_root>
 git checkout -b feat/<mode-name>-mode
-git add skills/corgiro/modes/<mode-name>/ skills/corgiro/SKILL.md README.md
+git add skills/corgiro/modes/<mode-name>/ skills/corgiro/SKILL.md README.md CONTRIBUTING.md
 git commit -m "feat(corgiro): add <mode-name> mode"
 git push -u origin feat/<mode-name>-mode
 ```
@@ -229,7 +229,7 @@ skills/corgiro/modes/<mode-name>/
     └── step-*.md
 ```
 
-Plus edits to `skills/corgiro/SKILL.md` and `README.md`.
+Plus edits to `skills/corgiro/SKILL.md`, `README.md` and `CONTRIBUTING.md`.
 
 ## Error Handling
 

@@ -3,11 +3,31 @@
 AWS Ops Agent was formerly AWS DevOps Agent; its APIs, CLI and CloudFormation
 types still use the old name.
 
-This document is for anyone changing the code in `devops-agent/`. It records why
-each choice was made, including the ones that look arbitrary until you hit the
-failure they prevent.
+This document is for anyone changing the code in `ops-agent/`. It records why
+each choice was made, including the ones that look arbitrary.
 
-For deploying and running, see **[README.md](README.md)**.
+For deploying and running, see **[ops-agent.md](ops-agent.md)**.
+
+## The flow
+
+```
+deploy-infra.sh    inputs -> pre-flight -> OU walk -> plan -> apply
+                   template 1  corgiro-readonly-role.yaml  StackSet -> every account in scope
+                   template 2  agent-space.yaml            stack    -> tooling account
+validate.sh        read-only health check
+deploy-assets.sh   skill (repo import) -> custom agent (prompt, skill, tools)
+```
+
+**Both templates are deployed by one script** because they share values that
+must not drift, and CloudFormation cannot link them: `ROLE_NAME` is the role's
+name in template 1 and `MemberRoleName` in template 2, and the walked account
+list is template 1's deployment target and template 2's `MemberAccountIds`.
+`Fn::ImportValue` is same-account only, StackSet instance stack names carry a
+generated UUID, and the account list belongs to the OU, not to any stack.
+
+**Assets are a script, not CloudFormation**, because `AWS::DevOpsAgent::Asset`
+accepts only files or a zip, not a repository URL. The repository import is
+API-only, and it is what makes re-sync possible.
 
 ## The templates
 
@@ -18,7 +38,7 @@ parameter:
 
 | `ToolingAccountId` | `AgentSpacePrimaryAccountId` | Result |
 |---|---|---|
-| set | empty | local CLI only; identical to the pre-DevOps-Agent template |
+| set | empty | local CLI only |
 | empty | set | AWS Ops Agent only |
 | set | set | both targets on one role |
 | empty | empty | rejected by the `AtLeastOneTrustPath` rule |
@@ -34,7 +54,7 @@ the operator identity, or from the agent. A shared role makes them
 indistinguishable and also attaches `AIDevOpsAgentAccessPolicy` to the CLI path,
 which does not need it.
 
-Keeping one file rather than copying it into `devops-agent/` is deliberate:
+Keeping one file rather than copying it into `ops-agent/` is deliberate:
 `DataPlaneDeny` cannot drift between the two targets if there is only one
 definition of it.
 
@@ -82,6 +102,11 @@ CloudFormation create a second policy with the same name, which fails with
 `AlreadyExists` on every existing deployment. If the wording must change, drop
 `ManagedPolicyName` so CloudFormation can generate unique names - and accept
 that this itself replaces the policy once.
+
+## Setup is scripts only
+
+Requiring `setup-corgiro` would mean running Corgiro locally in order to
+configure the target whose purpose is not running locally.
 
 ## Input design
 
@@ -135,11 +160,9 @@ One convention for `CONFIRM`, `NO_PROMPT` and `PIN_AGENT_SPACE`: `yes` or `no`,
 any case, with `y`/`n` accepted as the short form the `[y/N]` prompts take.
 Nothing else. `1/0`, `true/false` and `on/off` are rejected.
 
-Three conventions used to coexist. `NO_PROMPT` matched exactly `1`, `CONFIRM`
-exactly `yes`, and `PIN_AGENT_SPACE` anything starting with `y`. So
-`NO_PROMPT=true` was silently ignored, and `CONFIRM=true` would have run a
-silent **dry run** that reported success and changed nothing, leaving you
-believing you had deployed.
+A lenient parser is the failure this prevents: if `CONFIRM=true` were read as
+"no", the run would be a silent **dry run** that reports success and changes
+nothing, leaving you believing you had deployed.
 
 Validation runs **before** the tty test. `[ -t 0 ] && ! is_yes NO_PROMPT` would
 short-circuit whenever stdin is not a terminal, which is exactly the CI case
@@ -173,54 +196,43 @@ management account, which is exactly when detection picks `SELF`.
 ### The Agent Space is identified by its stack, not by an id
 
 `deploy-assets.sh` reads `AgentSpaceId` from the output of the stack named by
-`STACK_NAME`. It used to accept `AGENT_SPACE_ID` directly as well, which allowed
-assets to be deployed into a space CloudFormation does not manage - the stack
-outputs would then describe a different space from the one holding the skill and
-the agent, with nothing reporting the mismatch.
+`STACK_NAME`. It takes no `AGENT_SPACE_ID`: that would allow assets to land in a
+space CloudFormation does not manage, with the stack outputs describing a
+different space and nothing reporting the mismatch.
 
-`validate.sh` previously took `spaces[0]` from `list-agent-spaces`, which picks
-an arbitrary space once the account holds more than one - precisely the
-greenfield-test case, where it would have reported on the deployment you were
-not testing. It now reads the same stack output, and exits non-zero when it
-cannot, so "I could not check" is not mistakeable for "it is fine".
+`validate.sh` reads the same stack output rather than taking the first result of
+`list-agent-spaces`, which is arbitrary once an account holds more than one
+space. It exits non-zero when it cannot read it, so "I could not check" is not
+mistakeable for "it is fine".
 
 `SKILL_NAME` is hardcoded rather than parameterised. It is the **lookup key**
 that finds an existing skill, and it is owned by the `name:` field in
 `SKILL.md` - a different value cannot rename anything, only fail to match and
 create a duplicate.
 
-## The recurring bug class: a failed query is not an empty result
+## Shell rules for this directory
 
-Five separate bugs in this directory had the same shape. A command that could
-not answer the question was treated as having answered "nothing", and the script
-then acted on that as fact.
+**A failed query is not an empty result.** Never redirect stderr to `/dev/null`
+on a call whose result drives a decision. Capture it, check the status, and fail
+with the AWS error text. Otherwise "no permission" reads as "no OUs", "no such
+service in this region" reads as "no Agent Space with that name", and the script
+half-deploys instead of stopping.
 
-| Swallowed call | Read as | Actually meant | Consequence |
-|---|---|---|---|
-| `list-organizational-units-for-parent 2>/dev/null` | this OU has no children | no permission to enumerate | nested accounts silently missing |
-| `list-assets 2>/dev/null` | no such asset | cannot reach the Agent Space | duplicate-creation attempt |
-| `list-agent-spaces 2>/dev/null` | no space has that name | the region has no such service | org-wide role deploy with no Agent Space |
-| `describe-organization \|\| echo ''` | no management account | no Organizations read | management account not excluded |
-| `os.environ['LOOKBACK_MINUTES']` unset | - | variable never exported | `validate.sh` always exited 1 |
+| Call | Misread as | Actually |
+|---|---|---|
+| `list-organizational-units-for-parent` | this OU has no children | no permission to enumerate |
+| `list-assets` | no such asset | cannot reach the Agent Space |
+| `list-agent-spaces` | no space has that name | the region has no such service |
+| `describe-organization` | no management account | no Organizations read |
 
-The standing rule for this directory: **do not redirect stderr to `/dev/null` on
-a call whose result drives a decision.** Capture it, check the status, and fail
-with the AWS error text. Three of these produced a half-deployment rather than
-an error, and one caused a passing report for a failing command.
+**Define helpers above their first use.** On macOS `/usr/bin/say` is the
+text-to-speech command, so calling the script's `say` before it is defined exits
+0 with no output and `set -e` never fires.
 
-Two related traps:
+**Use `printf '%s\n'`, not `printf '%s'`**, when feeding `read`. Without the
+trailing newline `read` returns EOF on the last line and the loop skips it.
 
-**Define helpers above their first use.** `say` is not merely undefined if called
-early - `/usr/bin/say` exists on macOS as the text-to-speech command, so an
-early call exits 0 with no output and `set -e` never fires. A whole `[FAIL]`
-block went to the speech synthesiser instead of the terminal. On Linux the same
-code dies with `say: command not found`.
-
-**`printf '%s'` drops the trailing newline**, so `read` returns EOF on the final
-line and the last item of a loop is silently skipped. Use `printf '%s\n'`. This
-cost one child OU on every recursive walk.
-
-## Operational constraints discovered by deploying
+## StackSet operations
 
 **A StackSet runs one operation at a time.** `update-stack-set` followed
 immediately by `create-stack-instances` returns `OperationInProgressException`,
@@ -249,23 +261,18 @@ against accounts holding an instance and creates the remainder, with the same
 required for correctness, because bare OU targeting would re-widen a deployment
 that `MEMBER_ACCOUNT_IDS` had deliberately narrowed.
 
-**Sequential deployment was caused by `FailureToleranceCount=0`, not by
-`MaxConcurrentCount`.** Under the default `ConcurrencyMode=STRICT_FAILURE_TOLERANCE`
-the actual concurrency is `min(MaxConcurrentCount, FailureToleranceCount + 1)`,
-so a tolerance of zero pins it to one account at a time whatever
-`MaxConcurrentCount` says - the original `MaxConcurrentCount=1` was redundant.
-A measured CREATE operation took 238 seconds, which sequential execution
-multiplies by the account count.
-
+**Concurrency uses `SOFT_FAILURE_TOLERANCE`.** Under the default
+`STRICT_FAILURE_TOLERANCE`, actual concurrency is
+`min(MaxConcurrentCount, FailureToleranceCount + 1)`, so `FailureToleranceCount=0`
+would force one account at a time, a few minutes each.
 `SOFT_FAILURE_TOLERANCE` decouples them: concurrency stays at
 `MaxConcurrentCount` while `FailureToleranceCount=0` still stops the operation
 on the first failure. The cost is that up to `MAX_CONCURRENT` accounts are
 attempted before the stop rather than exactly one, which is acceptable for a
 read-only role because each account independently succeeds or rolls back.
 
-**AWS CLI v2 pipes output through a pager.** `create-stack-instances` printing
-`{"OperationId": "..."}` blocked the script on `less`, which looks exactly like
-a hang. All scripts `export AWS_PAGER=""`.
+**All scripts `export AWS_PAGER=""`.** AWS CLI v2 otherwise pipes output such
+as `{"OperationId": "..."}` through `less`, which blocks the script like a hang.
 
 **Dry runs cannot catch any of these.** Elided commands never contend for the
 StackSet lock, never collide on a resource name, and never reach an unsupported
@@ -274,8 +281,10 @@ OU, not just dry runs.
 
 ## Two IAM and CloudFormation constraints
 
-Both cost a failed deployment to discover, and neither is caught by
-`validate-template`.
+Neither is caught by `validate-template`, which also reports only
+`CAPABILITY_AUTO_EXPAND` for the Agent Space template because it cannot see past
+the `AWS::LanguageExtensions` transform. `CAPABILITY_NAMED_IAM` is still
+required at deploy time.
 
 **IAM rejects newlines in a policy or role `Description`.** The field is
 validated against `[\p{L}\p{M}\p{Z}\p{S}\p{N}\p{P}]*`, which excludes control
@@ -293,16 +302,11 @@ The rules for running in an Agent Space live in the skill, in
 only points at them. Step 0 in `SKILL.md` loads that reference when the
 skill detects an Agent Space.
 
-The first version did the opposite: a 300-line prompt declared itself
-authoritative over a skill that did not know the Agent Space existed. That
-worked, but every rule lived outside the skill, so a new mode was invisible to
-it until someone remembered to update the prompt, and the two drifted. With the
-rules in the skill, a new mode inherits the substitutions automatically, and the
-per-mode table in the reference says how an unlisted mode is handled.
-
-The laptop path is unchanged. The reference only applies when step 0 detects an
-Agent Space, so nothing in the modes or the other shared references was edited
-in place.
+Keeping the rules in the skill means a new mode inherits them automatically,
+and the reference's per-mode table says how an unlisted mode is handled. Rules
+in the prompt instead would drift from the skill every time a mode is added. The
+local path is unaffected: the reference applies only when step 0 detects an
+Agent Space.
 
 Two consequences to keep in mind:
 
@@ -316,9 +320,91 @@ Two consequences to keep in mind:
   tells the agent to decline them; excluding the files would need a zip upload
   instead of the repository import, which loses re-sync.
 
+## The custom agent's tools
+
+The console only configures tools through Chat; the API accepts them in
+`custom_agent` metadata, which is how `deploy-assets.sh` sets them.
+
+### Two different sets of tool names
+
+AWS does not publish the tool list. The authoritative set of **selectable**
+names is the `toolbox_list_tools` manifest, visible in any execution's
+`tool_manifest` journal record. The `tool_name` values in journal records are
+**runtime** names, and several have no selectable equivalent:
+
+| Journal `tool_name` | Selectable name |
+|---|---|
+| `list_associations` | `get_associations` |
+| `generate_artifact` | `create_or_update_artifact` |
+| `skill_read`, `read_skill_resource` | `get_skill_resource` |
+| `gather_context` | none, built in |
+| `ask_user` | none, built in |
+
+### Tool selection
+
+The manifest offers well over a hundred tools. Do not select all: it contains
+write tools that act on systems the AWS deny policy does not protect
+(`retry_jenkins_build`, `post_github_pr_comment`, `create_github_issue`,
+`upload_skill`, `delete_memory`), every tool schema consumes context needed for
+skill content, and irrelevant tools give the agent plausible-looking wrong paths.
+
+#### Start with these seven
+
+```
+use_aws                        AWS API access
+get_associations               account scope discovery
+verify_aws_claim               fetch AWS docs for end-of-support dates
+create_or_update_artifact      the report
+get_skill_resource             read the attached skill
+get_skill_resource_manifest
+list_skills_metadata
+```
+
+Artifact creation is documented as built in for all custom agents, so
+`create_or_update_artifact` may be redundant. Harmless to include.
+
+#### Add per mode, if something is visibly missing
+
+```
+list_resources                              inventory
+list_resources_by_type
+list_resource_details
+list_resource_history
+get_account_cloudformation_stacks
+lookup_cloudtrail_events                    access-key recency (iam-security-review)
+trusted_advisor_list_recommendations        overlaps ec2-compute-review
+trusted_advisor_get_recommendation_details
+```
+
+#### Deliberately exclude
+
+Everything GitHub, GitLab, Jenkins, ArgoCD, Azure DevOps, PagerDuty, ServiceNow,
+Dynatrace and Prometheus. Also `use_kubectl`, `use_azure`, `execute_dql_query`,
+and every `retry_*`, `post_*`, `create_*` other than the artifact one,
+`upload_*` and `delete_*`.
+
+`query_cloudwatch_logs` is pointless here: the deny policy blocks
+`logs:GetLogEvents` and `logs:FilterLogEvents` underneath it.
+
+`get_cloud_resource_topology` is not needed either, since every Corgiro mode
+reaches service APIs directly rather than traversing the graph.
+
+`run_subagent` is a judgement call. A sub-agent given one account will return a
+confident answer about one account, and the scope rule in the skill's
+`references/target-devops-agent.md` constrains it, but excluding the tool removes
+the failure mode entirely at the cost of parallelism.
+
+### Memory stores: attach none
+
+> A new custom agent starts with no memory stores attached, so it has no memory
+> access until you attach one.
+
+Leave it that way. Corgiro should read live APIs, not the topology Understanding
+memory, which would add context and tempt the agent to answer from the graph.
+
 ## Known gaps
 
 | Gap | Note |
 |---|---|
-| No automated tests | and the bug history above argues they need an apply mode, not just dry runs |
+| No automated tests | they need an apply mode against a scratch OU; dry runs miss every StackSet constraint above |
 | Triggers not handled | `Condition` and `Action` are create-only, so there is no update path for a schedule. `create-trigger` always creates, and re-running would stack duplicates. Handling it properly means listing and deleting first. The shape is documented in a comment in `deploy-assets.sh` |

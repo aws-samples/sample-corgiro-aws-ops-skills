@@ -144,7 +144,7 @@ print(json.dumps(scrub(json.load(sys.stdin)), indent=4))
   echo "expected after template 1 with an Agent Space configured:"
   echo "  managed : ReadOnlyAccess, AIDevOpsAgentAccessPolicy, ${ROLE_NAME}-DataPlaneDeny"
   echo "  inline  : AllowCreateServiceLinkedRoles"
-  echo "  trust   : AllowCorgiroOperatorFromTooling + AllowAWSDevOpsAgentForAgentSpace"
+  echo "  trust   : AllowAWSDevOpsAgentForAgentSpace"
 else
   echo "  ${ROLE_NAME} not present in this account (expected if the primary"
   echo "  account is not itself in StackSet scope)."

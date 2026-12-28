@@ -6,7 +6,7 @@ Description: >
   Carries up to two independent trust paths, each switched on by one parameter:
   ToolingAccountId for the local CLI target (deployed by setup-corgiro), and
   AgentSpacePrimaryAccountId for the AWS DevOps Agent target (deployed by the
-  scripts under devops-agent/). Set either or both; the Rules section rejects
+  scripts under ops-agent/). Set either or both; the Rules section rejects
   "neither", which would produce a role nothing can assume.
 
   Leaving AgentSpacePrimaryAccountId empty renders exactly the role Corgiro has

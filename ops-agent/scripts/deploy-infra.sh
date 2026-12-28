@@ -2,8 +2,10 @@
 #
 # Deploy the Corgiro DevOps Agent infrastructure layer, in order:
 #
-#   template 1  1-member-role.yaml      service-managed StackSet -> every account in the OU
-#   template 2  2-agent-space.yaml      single stack             -> primary account only
+#   template 1  skills/corgiro/assets/corgiro-readonly-role.yaml
+#               service-managed StackSet -> every account in the OU
+#   template 2  ops-agent/cloudformation/agent-space.yaml
+#               single stack             -> primary account only
 #
 # Why one script: the two templates share values that must not drift.
 #   ROLE_NAME   -> template 1 RoleName   AND   template 2 MemberRoleName
@@ -27,9 +29,8 @@
 #
 # The GitHub service registration is NOT handled here. It is a one-time,
 # account-level, partly-manual prerequisite - the GitHub App install and token
-# creation cannot be automated - so it stays a documented manual step. See the
-# README Prerequisites section, which also records the AWS::DevOpsAgent::Service
-# shape if you ever want to provision it as code across many accounts.
+# creation cannot be automated - so it stays a documented manual step. See
+# docs/ops-agent.md, Prerequisites.
 #
 # DRY RUN BY DEFAULT. Set CONFIRM=yes to apply.
 #
@@ -71,7 +72,7 @@ export AWS_PAGER=""
 #   1. CloudTrail attribution. Separate role names let you tell from the role ARN
 #      alone which consumer made a call - the local CLI operator (whose session
 #      name is corgiro-<operator>-<run_id>) or the agent. A shared role makes
-#      that indistinguishable, losing Corgiro's threat T9 attribution.
+#      that indistinguishable, losing per-operator attribution.
 #   2. Least privilege. AIDevOpsAgentAccessPolicy and the Resource Explorer
 #      service-linked-role grant belong only on the agent's role. A shared role
 #      hands them to the CLI path, which does not need them.

@@ -78,7 +78,7 @@ SKILL_AGENT_TYPES="${SKILL_AGENT_TYPES:-GENERIC}"
 PROMPT_FILE="${PROMPT_FILE:-${SCRIPT_DIR}/../custom-agent/corgiro-agent-prompt.md}"
 
 # Matches the live corgiro-agent. The first seven are the starter set; the rest
-# were added for specific modes. See custom-agent/SETUP.md for the rationale and
+# were added for specific modes. See docs/ops-agent-design.md for the rationale and
 # the deliberate exclusions.
 TOOLS="${TOOLS:-\
 use_aws,\

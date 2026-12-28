@@ -24,190 +24,112 @@ Each sweep finds:
 - **EC2 compute hygiene** - Assess EC2 fleet health across accounts in the organization. Evaluates instance generation, rightsizing
 - **Cost optimization** - what drives spend by usage type, the levers available for that specific product grounded in AWS documentation and the Price List API, and which of them actually apply to your resources
 
-Want the deeper explanation of how it works? See [docs/what-is-corgiro.md](docs/what-is-corgiro.md).
-
-Reviewing Corgiro before you approve it? [docs/how-corgiro-accesses-your-account.md](docs/how-corgiro-accesses-your-account.md) covers the access model in full — the three setup paths, the IAM boundary and its explicit deny list, the external ID, session limits, auditability, and how to revoke.
+Every call is read-only, and every check is grounded in AWS documentation, AWS best practices and real AWS TAM experience.
 
 ![Corgiro report sample](./docs/corgiro-report-sample.png)
 
-## Quickstart
+## Choose where to run it
 
-> Corgiro runs in two places. The Quickstart below is the **local** path: the
-> skill in your own AI agent, sweeping the org from your workstation. It can
-> also run unattended inside an **AWS Ops Agent** (formerly AWS DevOps Agent) Agent Space - see
-> [Running on AWS Ops Agent](#running-on-aws-ops-agent).
+Corgiro runs the same analysis modes in two places.
 
-### Install the skill
+| | AWS Ops Agent (formerly AWS DevOps Agent) | Local |
+|---|---|---|
+| Runs on | an Agent Space: Chat, or the `corgiro-agent` custom agent | your AI agent (Kiro CLI, Claude Code, Cursor, ...) on your workstation |
+| Credentials | the service assumes a read-only member role in each account | your own sign-in: Identity Center access, or a read-only member role |
+| Setup | deploy scripts in `ops-agent/` | `/corgiro setup-corgiro` |
+| Interactive | yes in Chat; the custom agent takes one prompt per run | yes |
+| Scheduled | yes, through the custom agent | no |
+| Output | one AWS Ops Agent artifact per run | self-contained HTML and Markdown report |
+| Quick start | [Quick start: AWS Ops Agent](#quick-start-aws-ops-agent) | [Quick start: Local](#quick-start-local) |
+| Full guide | [docs/ops-agent.md](docs/ops-agent.md) | [docs/local.md](docs/local.md) |
+| Design and access model | [docs/ops-agent-design.md](docs/ops-agent-design.md) | [docs/local-design.md](docs/local-design.md) |
 
-```bash
-npx skills@latest add aws-samples/sample-corgiro-aws-ops-skills
-```
+**Pick AWS Ops Agent** to run sweeps on a schedule, or to give a team access without each operator installing anything. **Pick Local** to try Corgiro quickly: it needs only a skill install and a one-time setup.
 
-The CLI will detect your installed AI agents and prompt you to choose where to install.
+## Quick start: AWS Ops Agent
 
-### Setup Corgiro
+### Prerequisites
 
-Open your agent and run the one-time setup:
+A tooling account, which hosts the Agent Space and runs the scripts, with:
 
-```
-/corgiro setup-corgiro
-```
+- CloudFormation StackSets delegated administrator ([AWS guide](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-delegated-admin.html))
+- Organizations read access, delegated by the management account ([AWS guide](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_delegate_policies.html))
+- A GitHub connection registered in the AWS Ops Agent console, in the region you will deploy to ([AWS guide](https://docs.aws.amazon.com/devopsagent/latest/userguide/connecting-to-cicd-pipelines-connecting-github.html))
 
-### Run a sweep
+### Steps
 
-Check which accounts are reachable:
+1. Clone this repository:
+   ```bash
+   git clone https://github.com/aws-samples/sample-corgiro-aws-ops-skills.git
+   cd sample-corgiro-aws-ops-skills/ops-agent
+   ```
+2. Deploy the read-only role and the Agent Space, and answer the prompts:
+   ```bash
+   ./scripts/deploy-infra.sh
+   ```
+   - **Profile:** the AWS CLI profile for the tooling account.
+   - **Region:** where the Agent Space is created. It must support AWS Ops Agent and match the GitHub connection's region.
+   - **Target OUs:** one or more OU IDs or the org root, comma-separated, including the OU that holds the tooling account.
+3. Import the skill and create the custom agent, giving the same profile and region:
+   ```bash
+   ./scripts/deploy-assets.sh
+   ```
+4. Wait a few minutes, then in the Agent Space Chat type `/corgiro` to list the modes, or `/corgiro <mode>` to run one. For unattended or scheduled runs, run the `corgiro-agent` custom agent with the prompt `mode <mode>`.
 
-```
-/corgiro account-coverage
-```
+## Quick start: Local
+
+### Prerequisites
+
+1. AWS CLI v2, signed in through IAM Identity Center or your SAML identity provider.
+2. Node.js, for `npx`.
+3. An AI agent that supports Agent Skills, such as Kiro CLI, Claude Code or Cursor.
+
+### Steps
+
+1. Install the skill (no clone needed):
+   ```bash
+   npx skills@latest add aws-samples/sample-corgiro-aws-ops-skills
+   ```
+2. In your AI agent, run the one-time setup. It asks which access option fits (A existing access, B org-wide, C join an existing deployment) and checks that option's prerequisites ([options](docs/local.md#set-up)):
+   ```
+   /corgiro setup-corgiro
+   ```
+3. Check which accounts are reachable:
+   ```
+   /corgiro account-coverage
+   ```
+4. Run any mode, for example:
+   ```
+   /corgiro rds-eol-analysis
+   ```
 
 ## Modes
 
-| Invocation                                                                      | Description                                                                                                                                                                                                                         |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`/corgiro setup-corgiro`](skills/corgiro/modes/setup-corgiro/)                 | One-time multi-account setup. Choose **Option A** (use existing Identity Center access — no org changes) or **Option B** (org-wide cross-account access — trusted access, delegated admin, StackSet). Saves state to `~/.corgiro/`. |
-| [`/corgiro account-coverage`](skills/corgiro/modes/account-coverage/)           | Determine accounts in scope, probe reachability (SSO profile or AssumeRole), produce coverage report.                                                                                                                               |
-| [`/corgiro health-event-analysis`](skills/corgiro/modes/health-event-analysis/) | AWS Health Dashboard analysis across your org or assigned accounts — risk assessment, pattern analysis, HTML report.                                                                                                                |
-| [`/corgiro rds-eol-analysis`](skills/corgiro/modes/rds-eol-analysis/)           | RDS/Aurora end-of-support analysis — risk-prioritized report with upgrade recommendations.                                                                                                                                          |
-| [`/corgiro eks-eol-analysis`](skills/corgiro/modes/eks-eol-analysis/)           | Amazon EKS end-of-support analysis — Kubernetes version risk, upgrade paths, and extended support cost estimates.                                                                                                                   |
-| [`/corgiro elasticache-eol-analysis`](skills/corgiro/modes/elasticache-eol-analysis/) | ElastiCache end-of-support analysis — Redis OSS engine version risk across node-based, replication-group, and serverless caches, upgrade targets, and Extended Support cost exposure (Valkey and Memcached reported as no-published-EOL). |
-| [`/corgiro ec2-compute-review`](skills/corgiro/modes/ec2-compute-review/)       | EC2 operational health assessment — instance type currency, Graviton eligibility, EBS optimization, security, CloudWatch utilization, and snapshot coverage.                                                                        |
-| [`/corgiro iam-security-review`](skills/corgiro/modes/iam-security-review/)     | Org-wide IAM security review — overly permissive policies/roles, IAM users with admin-equivalent access (direct, inline, or via group), stale or unused access keys, service-specific credentials (long-term Bedrock API keys, CodeCommit Git credentials), MFA gaps, password policy, root-account risks, automation/CI users on long-lived keys with keyless-auth remediation, Access Analyzer gaps, a credential inventory, and run-over-run credential changes.                       |
-| [`/corgiro security-posture-review`](skills/corgiro/modes/security-posture-review/) | Org-wide security posture scorecard (A-F) across six domains — threat detection (GuardDuty, Security Hub), identity and access (light summary), data protection (EBS/RDS encryption), logging and monitoring (CloudTrail, AWS Config), network security (internet-open security groups, public RDS/S3), and compliance — with a prioritized remediation roadmap. Defers deep IAM analysis to iam-security-review. |
-| [`/corgiro bedrock-model-lifecycle`](skills/corgiro/modes/bedrock-model-lifecycle/) | Bedrock model lifecycle analysis — identify deprecated or soon-to-be-deprecated models, which accounts still use them, and which inference profiles reference them.                                                              |
-| [`/corgiro ri-sp-coverage-analysis`](skills/corgiro/modes/ri-sp-coverage-analysis/) | Reserved Instance and Savings Plans coverage analysis — spend decomposition, coverage, utilization, purchase recommendations, and expiring commitments across the org (payer-scoped).                                             |
-| [`/corgiro eks-ingress-migration`](skills/corgiro/modes/eks-ingress-migration/)     | Org-wide EKS ingress migration triage — discovers clusters across accounts/regions, detects EKS Auto Mode, and classifies each cluster's ingress exposure from AWS load balancer tags (NGINX front vs AWS Load Balancer Controller ALB vs Auto Mode managed) to prioritize migration off NGINX and point each at the right path (Gateway API + lbc-migrate toolkit, ALB/LBC Ingress, or AWS Transform/ATX).                       |
-| [`/corgiro cost-optimization-review`](skills/corgiro/modes/cost-optimization-review/) | Cost optimization driven by what actually costs money. Ranks spend by usage type from Cost Explorer, decodes each usage-type code against the Price List Query API rather than assuming what it means, researches that product's levers from AWS documentation, and confirms which apply against live resource configuration and metrics. Every recommendation carries its evidence, levers already implemented are reported as such, and where a premise cannot be verified the recommendation opens with the step that verifies it. |
-| [`/corgiro ask <question>`](skills/corgiro/modes/ask/)                          | Ad-hoc org-wide questions — plans read-only AWS CLI calls from your natural-language question, shows the plan for approval (accounts, regions, call budget), fans out across all reachable accounts, and answers inline from live API data. Save a good run as a permanent mode via `mode-builder`. |
-| [`/corgiro mode-builder`](skills/corgiro/modes/mode-builder/)                   | Interactive workflow to create custom Corgiro modes for your org — ideation, AWS API discovery, drafting, validation, and testing.                                                                                                  |
-
-## Running on AWS Ops Agent
-
-The same modes can run inside an [AWS Ops Agent](https://aws.amazon.com/devops-agent/) (formerly AWS DevOps Agent)
-Agent Space instead of on your workstation. Useful when you want the sweeps to
-run unattended, or without every operator installing the skill locally.
-
-| | Local (Quickstart above) | AWS Ops Agent |
+| Invocation | Where it runs | Description |
 |---|---|---|
-| Runs | your AI agent, on your workstation | an Agent Space: Chat (`/corgiro <mode>`), or the custom agent on demand or scheduled |
-| Credentials | you assume the member role | the service assumes it per account |
-| Setup | `/corgiro setup-corgiro` | the scripts in `devops-agent/` |
-| Output | self-contained HTML report | one AWS Ops Agent artifact per run, timestamped |
-
-Setup is script-based rather than a Corgiro mode, so you do not need to run
-Corgiro locally in order to configure it:
-
-```bash
-cd devops-agent
-
-# member role (StackSet) + Agent Space + associations
-TOOLING_PROFILE=<profile> TARGET_OU_IDS=<ou-or-root-id> ./scripts/deploy-infra.sh
-
-# skill + custom agent
-TOOLING_PROFILE=<profile> ./scripts/deploy-assets.sh
-```
-
-Both are dry run by default and show a plan before asking to apply.
-
-The member role is the same `corgiro-readonly-role.yaml` the local path uses,
-deployed with its Agent Space parameters set, so the read-only boundary and its
-explicit deny list are identical on both paths.
-
-Full instructions, prerequisites and trade-offs: **[devops-agent/README.md](devops-agent/README.md)**.
-Why it is built that way: **[devops-agent/DESIGN.md](devops-agent/DESIGN.md)**.
-
-## Install
-
-```bash
-# Install the skill (interactive)
-npx skills@latest add aws-samples/sample-corgiro-aws-ops-skills
-
-# Install globally for Kiro CLI
-npx skills@latest add aws-samples/sample-corgiro-aws-ops-skills -g -a kiro-cli -y
-
-# Local development (symlink)
-ln -s "$PWD/skills/corgiro" ~/.kiro/skills/corgiro
-```
-
-## Requirements
-
-- AWS CLI v2 configured with IAM Identity Center (SSO)
-- `~/.corgiro/config.json` (created by `setup-corgiro`)
-
-For **Option B** (org-wide cross-account access) additionally:
-
-- A dedicated tooling account with delegated admin for Health, Security Hub, GuardDuty, Config
-- `CorgiroReadOnlyRole` deployed to member accounts via StackSet
-
-Run `/corgiro setup-corgiro` to set up either path. For what each path grants and how it is bounded, see [How Corgiro accesses your AWS accounts](docs/how-corgiro-accesses-your-account.md).
-
-## Repo Layout
-
-```
-skills/
-└── corgiro/
-    ├── SKILL.md                          ← router (single command)
-    ├── references/
-    │   ├── cross-account-defaults.md     ← shared config defaults
-    │   ├── credential-resolution.md      ← per-account credential dispatch
-    │   ├── aws-version-lifecycle.md      ← EOL date scraping reference
-    │   ├── aws-pricing-grounding.md      ← usage-type decode + price grounding
-    │   ├── target-devops-agent.md        ← how modes run in an Agent Space
-    │   └── report-format.md              ← shared report structure + theme
-    ├── assets/
-    │   ├── corgiro-readonly-role.yaml    ← CloudFormation template (Option B)
-    │   ├── report-theme.css              ← shared report styling
-    │   ├── corgiro-logo.png              ← logo (96×96 source)
-    │   └── corgiro-logo.datauri          ← logo as data URI (inlined into reports)
-    └── modes/
-        ├── setup-corgiro/
-        │   ├── MODE.md                   ← router: choose Option A or B
-        │   └── references/
-        │       ├── option-a-identity-center.md
-        │       └── option-b-cross-account.md
-        ├── account-coverage/
-        │   └── MODE.md
-        ├── health-event-analysis/
-        │   ├── MODE.md
-        │   └── references/
-        │       └── ...
-        ├── bedrock-model-lifecycle/
-        │   └── MODE.md
-        ├── eks-ingress-migration/
-        │   └── MODE.md
-        ├── cost-optimization-review/
-        │   ├── MODE.md
-        │   └── references/
-        │       ├── access-pattern.md     ← CE source tiers + credential rules
-        │       └── step-2…6-*.md         ← scope, spend, decode, research, confirm
-        ├── mode-builder/
-        │   ├── MODE.md
-        │   └── references/
-        │       ├── mode-template.md
-        │       └── validation-checklist.md
-        └── ...                           ← more modes
-
-devops-agent/                             ← AWS Ops Agent target (optional)
-├── README.md                             ← setup, prerequisites, trade-offs
-├── DESIGN.md                             ← design rationale, for contributors
-├── cloudformation/
-│   └── agent-space.yaml                  ← Agent Space + account associations
-├── custom-agent/
-│   ├── corgiro-agent-prompt.md           ← custom agent system prompt
-│   └── SETUP.md                           ← creating it by hand, tool selection
-└── scripts/
-    ├── deploy-infra.sh                   ← member role (StackSet) + Agent Space
-    ├── deploy-assets.sh                  ← skill + custom agent
-    └── validate.sh                       ← read-only verification
-```
+| [`/corgiro setup-corgiro`](skills/corgiro/modes/setup-corgiro/) | Local only | One-time multi-account setup. Choose **Option A** (use existing Identity Center access - no org changes) or **Option B** (org-wide cross-account access - trusted access, delegated admin, StackSet). Saves state to `~/.corgiro/`. |
+| [`/corgiro account-coverage`](skills/corgiro/modes/account-coverage/) | Both (adapted on AWS Ops Agent) | Determine accounts in scope, probe reachability (SSO profile or AssumeRole), produce coverage report. |
+| [`/corgiro health-event-analysis`](skills/corgiro/modes/health-event-analysis/) | Both | AWS Health Dashboard analysis across your org or assigned accounts - risk assessment, pattern analysis, HTML report. |
+| [`/corgiro rds-eol-analysis`](skills/corgiro/modes/rds-eol-analysis/) | Both | RDS/Aurora end-of-support analysis - risk-prioritized report with upgrade recommendations. |
+| [`/corgiro eks-eol-analysis`](skills/corgiro/modes/eks-eol-analysis/) | Both | Amazon EKS end-of-support analysis - Kubernetes version risk, upgrade paths, and extended support cost estimates. |
+| [`/corgiro elasticache-eol-analysis`](skills/corgiro/modes/elasticache-eol-analysis/) | Both | ElastiCache end-of-support analysis - Redis OSS engine version risk across node-based, replication-group, and serverless caches, upgrade targets, and Extended Support cost exposure (Valkey and Memcached reported as no-published-EOL). |
+| [`/corgiro ec2-compute-review`](skills/corgiro/modes/ec2-compute-review/) | Both | EC2 operational health assessment - instance type currency, Graviton eligibility, EBS optimization, security, CloudWatch utilization, and snapshot coverage. |
+| [`/corgiro iam-security-review`](skills/corgiro/modes/iam-security-review/) | Both | Org-wide IAM security review - overly permissive policies/roles, IAM users with admin-equivalent access (direct, inline, or via group), stale or unused access keys, service-specific credentials (long-term Bedrock API keys, CodeCommit Git credentials), MFA gaps, password policy, root-account risks, automation/CI users on long-lived keys with keyless-auth remediation, Access Analyzer gaps, a credential inventory, and run-over-run credential changes. |
+| [`/corgiro security-posture-review`](skills/corgiro/modes/security-posture-review/) | Both | Org-wide security posture scorecard (A-F) across six domains - threat detection (GuardDuty, Security Hub), identity and access (light summary), data protection (EBS/RDS encryption), logging and monitoring (CloudTrail, AWS Config), network security (internet-open security groups, public RDS/S3), and compliance - with a prioritized remediation roadmap. Defers deep IAM analysis to iam-security-review. |
+| [`/corgiro bedrock-model-lifecycle`](skills/corgiro/modes/bedrock-model-lifecycle/) | Both | Bedrock model lifecycle analysis - identify deprecated or soon-to-be-deprecated models, which accounts still use them, and which inference profiles reference them. |
+| [`/corgiro ri-sp-coverage-analysis`](skills/corgiro/modes/ri-sp-coverage-analysis/) | Both (AWS Ops Agent: payer account must be associated) | Reserved Instance and Savings Plans coverage analysis - spend decomposition, coverage, utilization, purchase recommendations, and expiring commitments across the org (payer-scoped). |
+| [`/corgiro eks-ingress-migration`](skills/corgiro/modes/eks-ingress-migration/) | Both | Org-wide EKS ingress migration triage - discovers clusters across accounts/regions, detects EKS Auto Mode, and classifies each cluster's ingress exposure from AWS load balancer tags (NGINX front vs AWS Load Balancer Controller ALB vs Auto Mode managed) to prioritize migration off NGINX and point each at the right path (Gateway API + lbc-migrate toolkit, ALB/LBC Ingress, or AWS Transform/ATX). |
+| [`/corgiro cost-optimization-review`](skills/corgiro/modes/cost-optimization-review/) | Both | Cost optimization driven by what actually costs money. Ranks spend by usage type from Cost Explorer, decodes each usage-type code against the Price List Query API rather than assuming what it means, researches that product's levers from AWS documentation, and confirms which apply against live resource configuration and metrics. Every recommendation carries its evidence, levers already implemented are reported as such, and where a premise cannot be verified the recommendation opens with the step that verifies it. |
+| [`/corgiro ask <question>`](skills/corgiro/modes/ask/) | Both (AWS Ops Agent: Chat only) | Ad-hoc org-wide questions - plans read-only AWS CLI calls from your natural-language question, shows the plan for approval (accounts, regions, call budget), fans out across all reachable accounts, and answers inline from live API data. Save a good run as a permanent mode via `mode-builder`. |
+| [`/corgiro mode-builder`](skills/corgiro/modes/mode-builder/) | Local only | Interactive workflow to create custom Corgiro modes for your org - ideation, AWS API discovery, drafting, validation, and testing. |
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) — repository architecture, where new content belongs, and how to submit changes.
+See [CONTRIBUTING.md](CONTRIBUTING.md) - repository architecture, where new content belongs, and how to submit changes.
 
 ## Disclaimer
 
-This repository provides sample code for educational and demonstration purposes only. It is not intended for direct production use without proper review, testing, and validation. Always test generated infrastructure artifacts (Terraform, Helm charts, kubectl commands) in non-production environments first. Use at your own risk — the authors are not responsible for any issues, damages, or losses that may result from using this code in production.
+This repository provides sample code for educational and demonstration purposes only. It is not intended for direct production use without proper review, testing, and validation. Always test generated infrastructure artifacts (Terraform, Helm charts, kubectl commands) in non-production environments first. Use at your own risk - the authors are not responsible for any issues, damages, or losses that may result from using this code in production.
 
 ## License
 

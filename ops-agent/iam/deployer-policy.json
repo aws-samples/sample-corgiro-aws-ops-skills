@@ -1,0 +1,136 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadOrganization",
+      "Effect": "Allow",
+      "Action": [
+        "organizations:DescribeOrganization",
+        "organizations:ListRoots",
+        "organizations:ListAccountsForParent",
+        "organizations:ListOrganizationalUnitsForParent",
+        "organizations:ListDelegatedAdministrators"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "StackSetsAndStacks",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:ListTypes",
+        "cloudformation:ListStackSets",
+        "cloudformation:DescribeStackSet",
+        "cloudformation:CreateStackSet",
+        "cloudformation:UpdateStackSet",
+        "cloudformation:CreateStackInstances",
+        "cloudformation:ListStackInstances",
+        "cloudformation:DescribeStackSetOperation",
+        "cloudformation:ListStackSetOperationResults",
+        "cloudformation:DescribeStacks",
+        "cloudformation:DescribeStackEvents",
+        "cloudformation:CreateStack",
+        "cloudformation:UpdateStack",
+        "cloudformation:CreateChangeSet",
+        "cloudformation:UpdateTerminationProtection",
+        "cloudformation:GetTemplateSummary"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "AgentSpaceAssociationsAndAssets",
+      "Effect": "Allow",
+      "Action": [
+        "aidevops:ListAgentSpaces",
+        "aidevops:GetAgentSpace",
+        "aidevops:CreateAgentSpace",
+        "aidevops:UpdateAgentSpace",
+        "aidevops:DeleteAgentSpace",
+        "aidevops:EnableOperatorApp",
+        "aidevops:DisableOperatorApp",
+        "aidevops:GetOperatorApp",
+        "aidevops:UpdateOperatorAppIdpConfig",
+        "aidevops:TagResource",
+        "aidevops:UntagResource",
+        "aidevops:ListTagsForResource",
+        "aidevops:AssociateService",
+        "aidevops:UpdateAssociation",
+        "aidevops:DisassociateService",
+        "aidevops:GetAssociation",
+        "aidevops:ListAssociations",
+        "aidevops:ListServices",
+        "aidevops:ListAssets",
+        "aidevops:CreateAsset",
+        "aidevops:UpdateAsset"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "OperatorAppRole",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:DeleteRole",
+        "iam:GetRole",
+        "iam:TagRole",
+        "iam:UntagRole",
+        "iam:UpdateRole",
+        "iam:UpdateRoleDescription",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListRolePolicies"
+      ],
+      "Resource": "arn:aws:iam::*:role/corgiro-*"
+    },
+    {
+      "Sid": "PassRolesToAwsOpsAgent",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::*:role/*",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "aidevops.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "AgentSpaceServiceLinkedRole",
+      "Effect": "Allow",
+      "Action": "iam:CreateServiceLinkedRole",
+      "Resource": "arn:aws:iam::*:role/aws-service-role/aidevops.amazonaws.com/AWSServiceRoleForAIDevOps*",
+      "Condition": {
+        "StringEquals": {
+          "iam:AWSServiceName": "aidevops.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "OperatorWebApp",
+      "Effect": "Allow",
+      "Action": [
+        "sso:CreateApplication",
+        "sso:DeleteApplication",
+        "sso:PutApplicationAccessScope",
+        "sso:PutApplicationGrant",
+        "sso:PutApplicationAuthenticationMethod",
+        "sso:PutApplicationAssignmentConfiguration",
+        "sso:DeleteApplicationAccessScope",
+        "sso:DeleteApplicationAuthenticationMethod",
+        "sso:DeleteApplicationGrant",
+        "kms:CreateGrant",
+        "kms:Decrypt",
+        "kms:DescribeKey",
+        "kms:Encrypt",
+        "kms:GenerateDataKey",
+        "kms:GenerateDataKeyPair",
+        "kms:GenerateDataKeyPairWithoutPlaintext",
+        "kms:GenerateDataKeyWithoutPlaintext",
+        "kms:ReEncryptFrom",
+        "kms:ReEncryptTo",
+        "kms:RetireGrant"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

@@ -201,6 +201,10 @@ n  text        AI-generated. Review and validate before acting on these findings
 ```
 
 - A Risk Tier with no findings gets no header and no table.
+- Every `data_table` and `chart` sets its `title` field to the name the layout
+  gives it (`Account Coverage`, `Findings by Risk Tier`, `<Tier> findings`,
+  `Per-Account Breakdown`, `Recommendations`), or to the section name its
+  MODE.md uses.
 - Risk Tier words (`Critical`, `High`, `Medium`, `Low`, `OK`, `Informational`)
   go in table cells as text; the artifact has no badge colours.
 - Account IDs and ARNs appear in full, as plain text.

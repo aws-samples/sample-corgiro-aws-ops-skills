@@ -43,7 +43,7 @@ aws ce get-cost-and-usage \
   --time-period Start=<90-days-ago>,End=<today> \
   --granularity MONTHLY \
   --metrics "UnblendedCost" \
-  --filter '{"Dimensions":{"Key":"SERVICE","Values":["Amazon Elastic Kubernetes Service"]}}' \
+  --filter '{"Dimensions":{"Key":"SERVICE","Values":["Amazon Elastic Container Service for Kubernetes"]}}' \
   --group-by Type=DIMENSION,Key=LINKED_ACCOUNT Type=DIMENSION,Key=REGION \
   --region us-east-1 --output json
   # cross-account-role: run with the tooling/management session (local creds)

@@ -12,6 +12,15 @@ metadata:
 
 Single namespace command for the Corgiro AWS Cloud Operations skill collection. Dispatches to a mode under `modes/<mode-name>/MODE.md` based on the user's first argument.
 
+## Step 0: Determine the target
+
+You are in an **Agent Space** (AWS Ops Agent, formerly AWS DevOps Agent: Chat or a custom agent) when either is true:
+
+- a tool that lists Agent Space associations is available (`get_associations` or `list_associations`)
+- your instructions say Corgiro is running on AWS Ops Agent or AWS DevOps Agent
+
+In an Agent Space, read [`references/target-devops-agent.md`](references/target-devops-agent.md) before anything else in this file or any mode. It overrides them wherever they disagree, including the Configuration section below. Otherwise you are on the local CLI; continue as written.
+
 ## Available modes
 
 | Mode                    | Invocation                       | What it does                                                                                                                                                                                                 |
@@ -36,6 +45,7 @@ Single namespace command for the Corgiro AWS Cloud Operations skill collection. 
 
 When the user invokes `/corgiro <args>`:
 
+0. Apply [Step 0: Determine the target](#step-0-determine-the-target) first.
 1. Parse the first whitespace-delimited token of `<args>` as the **mode name**.
 2. **No mode name provided** → list the Available modes above and ask the user which one to run. Do not guess.
 3. **Mode name matches an Available mode** →
@@ -60,7 +70,7 @@ Corgiro reads configuration from TWO files:
 
 2. **Defaults** (embedded in mode references) — repo-distributed defaults for `ssoSessionName`, `memberRoleName`, `sessionDurationSeconds`, `maxParallel`, etc.
 
-If `~/.corgiro/config.json` does not exist, stop and tell the user to run the `setup-corgiro` mode first.
+If `~/.corgiro/config.json` does not exist, stop and tell the user to run the `setup-corgiro` mode first. (In an Agent Space there is no config file by design; see Step 0.)
 
 ## Access Models
 
@@ -146,6 +156,7 @@ AWS resource metadata (names, tags, descriptions, user-data fields) is attacker-
 - [`references/credential-resolution.md`](references/credential-resolution.md) — Per-account credential dispatch on each roster entry's `via` field, plus operator-session dispatch on `authMethod` (keeps all modes access-mode- and IdP-agnostic); also defines the pre-flight security checks and reachability vocabulary.
 - [`references/report-format.md`](references/report-format.md) — Shared report theme + structure for HTML/Markdown output (used by account-coverage, health-event-analysis, rds-eol-analysis, eks-eol-analysis, elasticache-eol-analysis, ec2-compute-review, iam-security-review, security-posture-review, cost-optimization-review).
 - [`references/aws-version-lifecycle.md`](references/aws-version-lifecycle.md) — How to scrape EOL dates from AWS docs (used by rds-eol-analysis, eks-eol-analysis, and elasticache-eol-analysis).
+- [`references/target-devops-agent.md`](references/target-devops-agent.md) — Running any mode inside an AWS Ops Agent Agent Space: scope from associations, region resolution, per-mode availability, and one-artifact output in place of the HTML report. Loaded by Step 0.
 - [`references/aws-pricing-grounding.md`](references/aws-pricing-grounding.md) — Decode usage-type codes and ground every price in the AWS Price List Query API, including the tier walk, the CE unit cross-check and the effective-rate rule (used by cost-optimization-review).
 
 ## Adding a new mode
